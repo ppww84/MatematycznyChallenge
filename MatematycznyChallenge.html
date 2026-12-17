@@ -931,6 +931,36 @@ fieldset.field {
       }
     }
 
+    function playAnswerSound(isCorrect) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      const audioContext = new AudioContextClass();
+      const tones = isCorrect
+        ? [660, 880]
+        : [660, 440];
+    
+      tones.forEach((frequency, index) => {
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        const startTime = audioContext.currentTime + index * 0.12;
+        const stopTime = startTime + 0.14;
+    
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(frequency, startTime);
+    
+        gain.gain.setValueAtTime(0.12, startTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, stopTime);
+    
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+    
+        oscillator.start(startTime);
+        oscillator.stop(stopTime);
+      });
+    
+      const duration = tones.length * 0.12;
+      setTimeout(() => audioContext.close(), duration * 1000 + 100);
+    }
+
     function answer(value, selected) {
       if (!running || locked) {
         return;
@@ -939,6 +969,7 @@ fieldset.field {
       locked = true;
 
       const isCorrect = value === questions[index].answer;
+      playAnswerSound(isCorrect);
 
       if (isCorrect) {
         points += 3;
