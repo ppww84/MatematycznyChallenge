@@ -209,6 +209,12 @@ fieldset.field {
   color: #28486f;
 }
 
+.button.danger {
+  margin-top: 12px;
+  background: #fdecef;
+  color: #a9233e;
+}
+
 .actions {
   display: flex;
   gap: 12px;
@@ -405,6 +411,78 @@ fieldset.field {
   text-align: center;
 }
 
+.name-form {
+  display: grid;
+  gap: 10px;
+  max-width: 520px;
+  margin: 0 auto 22px;
+}
+
+.name-form label {
+  font-weight: 800;
+  color: #324862;
+}
+
+.name-form input {
+  width: 100%;
+  padding: 13px 15px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: white;
+  color: var(--navy);
+  font: inherit;
+}
+
+.leaderboard-settings {
+  text-align: center;
+  color: var(--muted);
+}
+
+.leaderboard-list {
+  max-width: 620px;
+  margin: 18px auto 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.leaderboard-list li {
+  display: grid;
+  grid-template-columns: 42px minmax(100px,1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 68px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.leaderboard-list li:first-child {
+  background: #fff8dc;
+  border: 1px solid #ecd98a;
+  border-radius: 12px;
+}
+
+.leaderboard-place {
+  font-size: 1.25rem;
+  font-weight: 850;
+}
+
+.leaderboard-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 800;
+}
+
+.leaderboard-score {
+  text-align: right;
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-empty {
+  text-align: center;
+  color: var(--muted);
+}
+
 .foot {
   text-align: center;
   color: #7386a1;
@@ -525,7 +603,8 @@ fieldset.field {
           Liczy się zarówno poprawność, jak i szybkość.
         </p>
 
-        <button class="button" type="button" id="start">Zaczynamy! ▶</button>
+            <button class="button" type="button" id="start">Zaczynamy! ▶</button>
+        <button class="button danger" type="button" id="clear-records">Skasuj rekordy dla tych ustawień</button>
       </section>
 
       <section class="card hidden" id="game" aria-label="Trwa wyzwanie">
@@ -587,11 +666,35 @@ fieldset.field {
           </div>
         </div>
 
+        <form class="name-form" id="name-form">
+          <label for="player-name">Twoje imię</label>
+          <input
+            type="text"
+            id="player-name"
+            maxlength="30"
+            autocomplete="name"
+            placeholder="Wpisz imię"
+          >
+          <button class="button" type="submit">Zapisz wynik i pokaż ranking</button>
+        </form>
+
         <p class="record" id="record"></p>
 
         <div class="actions">
+          <button class="button secondary" id="show-leaderboard" type="button">Pokaż ranking</button>
           <button class="button" id="again" type="button">Jeszcze raz! 🔁</button>
           <button class="button secondary" id="settings" type="button">Zmień ustawienia</button>
+        </div>
+      </section>
+
+      <section class="card hidden" id="leaderboard">
+        <h2 class="results-title">🏅 10 najlepszych wyników</h2>
+        <p class="leaderboard-settings" id="leaderboard-settings"></p>
+        <ol class="leaderboard-list" id="leaderboard-list"></ol>
+        <div class="actions">
+          <button class="button" id="leaderboard-again" type="button">Jeszcze raz! 🔁</button>
+          <button class="button secondary" id="leaderboard-settings-button" type="button">Zmień ustawienia</button>
+          <button class="button danger" id="leaderboard-clear" type="button">Skasuj listę rekordów</button>
         </div>
       </section>
     </main>
@@ -603,7 +706,7 @@ fieldset.field {
     'use strict';
 
     const $ = (id) => document.getElementById(id);
-    const screens = ['setup', 'game', 'results'];
+    const screens = ['setup', 'game', 'results', 'leaderboard'];
     const rng = (n) => Math.floor(Math.random() * n);
 
     const shuffle = (array) => {
@@ -639,7 +742,9 @@ fieldset.field {
     let running = false;
 
     const key = (cfg) =>
-      `mathChallengeBest-v1-${cfg.max}-${cfg.count}-${cfg.operation}-${cfg.position}`;
+      `mathChallengeTop10-v1-${cfg.max}-${cfg.count}-${cfg.operation}-${cfg.position}`;
+
+    let finishedScore = null;
 
     function getOptions() {
       return {
@@ -873,32 +978,147 @@ fieldset.field {
         ? 'Wszystkie odpowiedzi poprawne! Fantastycznie! 🌟'
         : 'Brawo za ukończenie wyzwania! Każdy trening pomaga.';
 
-      const record = $('record');
-      let best = null;
+      finishedScore = score;
+      $('player-name').value = '';
 
+      const entries = loadLeaderboard();
+      const isTopTen = entries.length < 10 || score > entries[entries.length - 1].score;
+      $('record').textContent = isTopTen
+        ? '🏅 Wynik może znaleźć się na liście najlepszych!'
+        : 'Ten wynik nie znalazł się w dziesiątce.';
+
+      show('results');
+      $('player-name').focus();
+    }
+
+    function loadLeaderboard() {
       try {
         const raw = localStorage.getItem(key(config));
 
-        if (raw !== null) {
-          const old = Number(raw);
-
-          if (Number.isFinite(old)) {
-            best = old;
-          }
+        if (!raw) {
+          return [];
         }
 
-        if (best === null || score > best) {
-          localStorage.setItem(key(config), String(score));
-          best = score;
-          record.textContent = '🏅 Nowy rekord dla tych ustawień!';
-        } else {
-          record.textContent = `🏅 Rekord dla tych ustawień: ${number(best)}`;
+        const entries = JSON.parse(raw);
+
+        if (!Array.isArray(entries)) {
+          return [];
         }
+
+        return entries
+          .filter((entry) =>
+            entry &&
+            typeof entry.name === 'string' &&
+            Number.isFinite(entry.score) &&
+            Number.isFinite(entry.elapsed)
+          )
+          .sort((a, b) =>
+            b.score - a.score ||
+            a.elapsed - b.elapsed ||
+            (a.createdAt || 0) - (b.createdAt || 0)
+          )
+          .slice(0, 10);
       } catch (error) {
-        record.textContent = 'Wynik nie został zapisany w tej przeglądarce.';
+        return [];
+      }
+    }
+
+    function saveLeaderboard() {
+      const name = $('player-name').value.trim() || 'Anonim';
+      const entries = loadLeaderboard();
+      entries.push({
+        name: name.slice(0, 30),
+        score: finishedScore,
+        elapsed: elapsed,
+        correct: correct,
+        wrong: wrong,
+        createdAt: Date.now()
+      });
+
+      entries.sort((a, b) =>
+        b.score - a.score ||
+        a.elapsed - b.elapsed ||
+        (a.createdAt || 0) - (b.createdAt || 0)
+      );
+
+      try {
+        localStorage.setItem(key(config), JSON.stringify(entries.slice(0, 10)));
+      } catch (error) {
+        alert('Nie udało się zapisać wyniku w tej przeglądarce.');
+        return;
       }
 
-      show('results');
+      showLeaderboard();
+    }
+
+    function describeSettings() {
+      const operationNames = {
+        both: 'dodawanie i odejmowanie',
+        plus: 'dodawanie',
+        minus: 'odejmowanie'
+      };
+      const positionNames = {
+        random: 'losowe okienko',
+        result: 'okienko w wyniku',
+        operand: 'okienko w składniku'
+      };
+
+      return `Do ${config.max} · ${config.count} zadań · ${operationNames[config.operation]} · ${positionNames[config.position]}`;
+    }
+
+    function showLeaderboard() {
+      const entries = loadLeaderboard();
+      const list = $('leaderboard-list');
+      list.replaceChildren();
+
+      $('leaderboard-settings').textContent = describeSettings();
+
+      if (entries.length === 0) {
+        const empty = document.createElement('li');
+        empty.className = 'leaderboard-empty';
+        empty.textContent = 'Brak zapisanych wyników.';
+        list.append(empty);
+      } else {
+        entries.forEach((entry, entryIndex) => {
+          const item = document.createElement('li');
+
+          const place = document.createElement('span');
+          place.className = 'leaderboard-place';
+          place.textContent = `${entryIndex + 1}.`;
+
+          const name = document.createElement('span');
+          name.className = 'leaderboard-name';
+          name.textContent = entry.name;
+
+          const score = document.createElement('span');
+          score.className = 'leaderboard-score';
+          score.textContent = `${number(entry.score)} · ${entry.elapsed.toFixed(1).replace('.', ',')} s`;
+
+          item.append(place, name, score);
+          list.append(item);
+        });
+      }
+
+      show('leaderboard');
+    }
+
+    function clearLeaderboard() {
+      if (!window.confirm('Czy na pewno skasować tę listę rekordów?')) {
+        return;
+      }
+
+      try {
+        localStorage.removeItem(key(config));
+      } catch (error) {
+        alert('Nie udało się skasować rekordów w tej przeglądarce.');
+        return;
+      }
+
+      if (!document.querySelector('#leaderboard').classList.contains('hidden')) {
+        showLeaderboard();
+      }
+
+      $('record').textContent = 'Lista rekordów została skasowana.';
     }
 
     function abort() {
@@ -917,6 +1137,20 @@ fieldset.field {
     $('exit').addEventListener('click', abort);
     $('again').addEventListener('click', start);
     $('settings').addEventListener('click', () => show('setup'));
+    $('show-leaderboard').addEventListener('click', showLeaderboard);
+    $('leaderboard-again').addEventListener('click', start);
+    $('leaderboard-settings-button').addEventListener('click', () => show('setup'));
+    $('leaderboard-clear').addEventListener('click', clearLeaderboard);
+
+    $('clear-records').addEventListener('click', () => {
+      config = getOptions();
+      clearLeaderboard();
+    });
+
+    $('name-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      saveLeaderboard();
+    });
 
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) {
