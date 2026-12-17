@@ -781,7 +781,7 @@ fieldset.field {
         for (const position of positions) {
           const missing = [a, b, result][position];
           const parts = [String(a), symbol, String(b), '=', String(result)];
-          parts[[0, 2, 4][position]] = '□';
+          parts[[0, 2, 4][position]] = '▯';
 
           targetPool.push({
             text: parts.join(' '),
