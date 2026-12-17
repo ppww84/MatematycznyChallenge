@@ -756,64 +756,83 @@ fieldset.field {
     }
 
     function makePool(config) {
-      const pool = [];
+      const ZERO_TASK_PERCENTAGE = 0.40;
+      const standardPool = [];
+      const zeroPool = [];
 
-      for (let a = 0; a <= config.max; a++) {
-        for (let b = 0; b <= config.max; b++) {
-          for (const operation of ['plus', 'minus']) {
-            if (config.operation !== 'both' && config.operation !== operation) {
-              continue;
-            }
+      const addTask = (a, b, operation, targetPool) => {
+        if (config.operation !== 'both' && config.operation !== operation) {
+          return;
+        }
 
-            const result = operation === 'plus' ? a + b : a - b;
+        const result = operation === 'plus' ? a + b : a - b;
 
-            if (result < 0 || result > config.max) {
-              continue;
-            }
+        if (result < 0 || result > config.max) {
+          return;
+        }
 
-            const symbol = operation === 'plus' ? '+' : '−';
-            const positions = config.position === 'random'
-              ? [0, 1, 2]
-              : config.position === 'result'
-                ? [2]
-                : [0, 1];
+        const symbol = operation === 'plus' ? '+' : '−';
+        const positions = config.position === 'random'
+          ? [0, 1, 2]
+          : config.position === 'result'
+            ? [2]
+            : [0, 1];
 
-            for (const position of positions) {
-              const missing = [a, b, result][position];
-              const parts = [String(a), symbol, String(b), '=', String(result)];
-              parts[[0, 2, 4][position]] = '□';
+        for (const position of positions) {
+          const missing = [a, b, result][position];
+          const parts = [String(a), symbol, String(b), '=', String(result)];
+          parts[[0, 2, 4][position]] = '□';
 
-              pool.push({
-                text: parts.join(' '),
-                answer: missing
-              });
-            }
-          }
+          targetPool.push({
+            text: parts.join(' '),
+            answer: missing
+          });
+        }
+      };
+
+      // Standardowe zadania są generowane bez zera.
+      for (let a = 1; a <= config.max; a++) {
+        for (let b = 1; b <= config.max; b++) {
+          addTask(a, b, 'plus', standardPool);
+          addTask(a, b, 'minus', standardPool);
         }
       }
 
-      return shuffle(pool);
+      // Zero nadal występuje, ale tylko w ograniczonym zestawie specjalnych zadań.
+      for (let value = 1; value <= config.max; value++) {
+        addTask(0, value, 'plus', zeroPool);
+        addTask(value, 0, 'plus', zeroPool);
+        addTask(value, 0, 'minus', zeroPool);
+        addTask(value, value, 'minus', zeroPool);
+      }
+
+      const zeroTaskCount = Math.round(config.count * ZERO_TASK_PERCENTAGE);
+      const selectedZeroTasks = shuffle(zeroPool).slice(0, zeroTaskCount);
+
+      return shuffle([...standardPool, ...selectedZeroTasks]);
     }
 
     function createAnswers(real, max) {
       const values = new Set([real]);
       const near = [];
+      const candidates = [];
 
-      for (let difference = 1; difference <= max; difference++) {
-        if (real - difference >= 0) {
-          near.push(real - difference);
-        }
+      for (let value = 1; value <= max; value++) {
+        if (value !== real) {
+          candidates.push(value);
 
-        if (real + difference <= max) {
-          near.push(real + difference);
-        }
-
-        if (near.length >= 12) {
-          break;
+          if (Math.abs(value - real) <= 6) {
+            near.push(value);
+          }
         }
       }
 
       shuffle(near);
+
+      // Zero może być błędną odpowiedzią, ale tylko w około co czwartym zestawie.
+      if (real !== 0 && rng(4) === 0) {
+        near.unshift(0);
+      }
 
       for (const value of near) {
         if (values.size === 3) {
@@ -822,8 +841,13 @@ fieldset.field {
         values.add(value);
       }
 
-      while (values.size < 3) {
-        values.add(rng(max + 1));
+      shuffle(candidates);
+
+      for (const value of candidates) {
+        if (values.size === 3) {
+          break;
+        }
+        values.add(value);
       }
 
       return shuffle([...values]);
