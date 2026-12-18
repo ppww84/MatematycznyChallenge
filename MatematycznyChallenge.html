@@ -595,6 +595,20 @@ fieldset.field {
               </label>
             </div>
           </fieldset>
+
+          <fieldset class="field">
+            <legend>Odwrócone działania</legend>
+            <div class="segmented">
+              <label>
+                <input type="radio" name="reversed" value="false" checked>
+                <span>Nie</span>
+              </label>
+              <label>
+                <input type="radio" name="reversed" value="true">
+                <span>Tak, losowo</span>
+              </label>
+            </div>
+          </fieldset>
         </div>
 
         <p class="note">
@@ -742,7 +756,8 @@ fieldset.field {
     let running = false;
 
     const key = (cfg) =>
-      `mathChallengeTop10-v1-${cfg.max}-${cfg.count}-${cfg.operation}-${cfg.position}`;
+      `mathChallengeTop10-v1-${cfg.max}-${cfg.count}-${cfg.operation}-${cfg.position}` +
+      (cfg.reversed ? '-reversed' : '');
 
     let finishedScore = null;
 
@@ -751,7 +766,8 @@ fieldset.field {
         max: Number($('range').value),
         count: Number($('count').value),
         operation: document.querySelector('input[name="operation"]:checked').value,
-        position: document.querySelector('input[name="position"]:checked').value
+        position: document.querySelector('input[name="position"]:checked').value,
+        reversed: document.querySelector('input[name="reversed"]:checked').value === 'true'
       };
     }
 
@@ -779,6 +795,20 @@ fieldset.field {
             : [0, 1];
 
         for (const position of positions) {
+          if (config.reversed && rng(2) === 0) {
+            const missingOperand = position === 2 ? rng(2) : position;
+            const operands = [
+              missingOperand === 0 ? '▯' : String(a),
+              missingOperand === 1 ? '▯' : String(b)
+            ];
+
+            targetPool.push({
+              text: `${String(result)} = ${operands[0]} ${symbol} ${operands[1]}`,
+              answer: missingOperand === 0 ? a : b
+            });
+            continue;
+          }
+
           const missing = [a, b, result][position];
           const parts = [String(a), symbol, String(b), '=', String(result)];
           parts[[0, 2, 4][position]] = '▯';
@@ -1118,7 +1148,7 @@ fieldset.field {
         operand: 'okienko w składniku'
       };
 
-      return `Do ${config.max} · ${config.count} zadań · ${operationNames[config.operation]} · ${positionNames[config.position]}`;
+      return `Do ${config.max} · ${config.count} zadań · ${operationNames[config.operation]} · ${positionNames[config.position]} · odwrócone: ${config.reversed ? 'tak' : 'nie'}`;
     }
 
     function showLeaderboard() {
