@@ -773,6 +773,7 @@ fieldset.field {
 
     function makePool(config) {
       const ZERO_TASK_PERCENTAGE = 0.40;
+      const MISSING_OPERAND_CHAR = '✴️';
       const standardPool = [];
       const zeroPool = [];
 
@@ -798,8 +799,8 @@ fieldset.field {
           if (config.reversed && rng(2) === 0) {
             const missingOperand = position === 2 ? rng(2) : position;
             const operands = [
-              missingOperand === 0 ? '✴️' : String(a),
-              missingOperand === 1 ? '✴️' : String(b)
+              missingOperand === 0 ? MISSING_OPERAND_CHAR : String(a),
+              missingOperand === 1 ? MISSING_OPERAND_CHAR : String(b)
             ];
 
             targetPool.push({
@@ -811,7 +812,7 @@ fieldset.field {
 
           const missing = [a, b, result][position];
           const parts = [String(a), symbol, String(b), '=', String(result)];
-          parts[[0, 2, 4][position]] = '✴️';
+          parts[[0, 2, 4][position]] = MISSING_OPERAND_CHAR;
 
           targetPool.push({
             text: parts.join(' '),
